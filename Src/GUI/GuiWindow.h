@@ -1,40 +1,39 @@
-//
-// Created by Ali Hamdy on 13/12/2026.
-//
+#pragma once
 
-#ifndef IMGUIWINDOW_H
-#define IMGUIWINDOW_H
+#include <string>
+#include <vector>
 
 #include "imgui.h"
-#include "rlImGui.h"
-#include <vector>
-#include <string>
-
 #include "EnvSettings.h"
 #include "../Docker/DockerManager.h"
 
 class GuiWindow {
-
-    struct ChatMessage { bool fromUser; std::string text; };
-
-    bool ContainerRunning = false;
-    bool OnlineContainer  = false;
-
-    std::vector<ChatMessage> history;
-    std::vector<ChatMessage> log;
-
-    DockerManager Docker;
-
-
-    void EnvironmentsTab(EnvSettings& env);
-    void ContainerTab();
-    void ApplyStyle();
-    void StatsTab();
-
 public:
     void CreateImGuiWindow(EnvSettings& env);
+
+private:
+    struct ChatMessage { bool fromUser; std::string text; };
+
+    static constexpr int    SAMPLES = 60;
+    static constexpr size_t MAX_LOG = 200;
+
+    DockerManager Docker;
+    bool ContainerRunning = false;
+    bool OnlineContainer  = false;
+    bool styleApplied     = false;
+
+    std::vector<ChatMessage> history;
+    char textBuffer[256] = "";
+    bool scrollToBottom  = false;
+    bool refocus         = false;
+
+    std::vector<std::string> log;
+    float usage[2][SAMPLES] = {};   
+    int   offset = 0;               
+
+    void ApplyStyle();
+    void Toolbar();
+    void ScenePanel(EnvSettings& env);
+    void ChatPanel(EnvSettings& env);
+    void StatsPanel(EnvSettings& env);
 };
-
-
-
-#endif //IMGUIWINDOW_H
