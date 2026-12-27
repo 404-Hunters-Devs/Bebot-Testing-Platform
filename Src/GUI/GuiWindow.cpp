@@ -27,7 +27,7 @@ void GuiWindow::EnvironmentsTab(EnvSettings& env)
         const char* labels[] = { "Rotate X", "Rotate Y", "Rotate Z" };
         for (int i = 0; i < 3; ++i)
             ImGui::SliderFloat(labels[i], &env.rotation[i], 0.0f, 360.0f, "%.0f deg");
-        ImGui::SliderFloat("Object Size", &env.objectSize, 0.2f, 3.0f, "%.2fx");
+        ImGui::SliderFloat("Object Size", &env.objectSize, 0.2f, 10.0f, "%.2fx");
 
         ImGui::SeparatorText("Bebot");
         ImGui::SliderFloat("Bebot Size", &env.bebotSize, 1.0f, 10.0f, "%.1f");
@@ -56,7 +56,8 @@ void GuiWindow::ContainerTab()
         if (ImGui::Button("Build Image" )) {Docker.PerformAction(Docker.Build);}
         ImGui::SameLine();
 
-        const bool running = ContainerRunning;   // stays fixed even if clicked
+        const bool running = ContainerRunning;// stays fixed even if clicked
+        const bool online = OnlineContainer;
         const ImVec4 base = running ? red : green;
         const ImGuiCol ids[] = { ImGuiCol_Button, ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive };
         const float shade[] = { 1.0f, 1.25f, 0.8f };
@@ -66,7 +67,14 @@ void GuiWindow::ContainerTab()
             ContainerRunning = !running;
             running ? Docker.PerformAction(Docker.Stop) : Docker.PerformAction(Docker.Start);
         }
+            ImGui::SameLine();
+            if (ImGui::Button(online ? "Local###Toggle" : "Online###Toggle")) {
+                OnlineContainer = !online;
+            }
+
         ImGui::PopStyleColor(3);
+
+
 
         ImGui::Text("Status:");
         ImGui::SameLine();
@@ -118,7 +126,7 @@ void GuiWindow::StatsTab()
     static double nextSample = 0.0;
     const ImVec4 yellow(0.9f , 0.81f , 0.2f , 1.0f);
 
-    //if (ContainerRunning)Docker.PerformAction(Docker.stats);
+    //if (ContainerRunning)Docker.
 
     if (ImGui::BeginTabItem("Stats")) {
         const char* names[] = { "CPU", "RAM" };
@@ -147,6 +155,7 @@ void GuiWindow::StatsTab()
             if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
                 ImGui::SetScrollHereY(1.0f);
         }
+        if (ImGui::Button("Get Stats")){Docker.PerformAction(Docker.stats);}
         ImGui::EndChild();
         ImGui::EndTabItem();
     }

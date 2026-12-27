@@ -18,6 +18,7 @@ class GuiWindow {
     struct ChatMessage { bool fromUser; std::string text; };
 
     bool ContainerRunning = false;
+    bool OnlineContainer  = false;
 
     std::vector<ChatMessage> history;
     std::vector<ChatMessage> log;

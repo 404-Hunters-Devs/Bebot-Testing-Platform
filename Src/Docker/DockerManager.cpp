@@ -59,74 +59,85 @@ void DockerManager::DeleteContainer()
 void DockerManager::GetStats()
 {
     auto Now = std::chrono::steady_clock::now();
-    if (Now - LastStatsUpdate >= StatsInterval) {
+    json result;
+    if (Now - LastStatsUpdate >= StatsInterval)
+    {
         LastStatsUpdate = Now;
-        json result;
-        std::string response = Request("GET","/v1.51/containers/" + containerID + "/stats" , "");
 
-        try {
+        std::string response = Request(
+            "GET",
+            "/v1.51/containers/" + containerID +
+            "/stats?stream=false&one-shot=true",
+            ""
+        );
+
+        try
+        {
             result = json::parse(response);
-        } catch (const json::parse_error& e) {
         }
-        std::cout<<result<<std::endl;
-
+        catch (const json::parse_error& e)
+        {
+            std::cerr << e.what() << '\n';
+        }
     }
-
-
 }
 
 std::string DockerManager::Request(const std::string &method, const std::string &endpoint, const std::string &body)
 {
-    CURL* curl = curl_easy_init();
+        CURL* curl = curl_easy_init();
 
-    if (!curl)
-        throw std::runtime_error("Failed to create CURL handle");
 
-    std::string response;
 
-    std::string url = "http://localhost" + endpoint;
+        if (!curl)
+            throw std::runtime_error("Failed to create CURL handle");
 
-    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+        std::string response;
 
-    curl_easy_setopt(
-        curl,
-        CURLOPT_UNIX_SOCKET_PATH,
-        SocketPath.c_str()
-    );
+        std::string url = "http://localhost" + endpoint;
 
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
-
-    curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, method.c_str());
-
-    struct curl_slist* headers = nullptr;
-
-    headers = curl_slist_append(
-        headers,
-        "Content-Type: application/json"
-    );
-
-    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
-
-    if (!body.empty()) {
-        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
+        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
 
         curl_easy_setopt(
             curl,
-            CURLOPT_POSTFIELDSIZE,
-            static_cast<long>(body.size())
+            CURLOPT_UNIX_SOCKET_PATH,
+            SocketPath.c_str()
         );
-    }
 
-    CURLcode res = curl_easy_perform(curl);
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
 
-    curl_slist_free_all(headers);
-    curl_easy_cleanup(curl);
+        curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, method.c_str());
 
-    if (res != CURLE_OK) {
-        throw std::runtime_error(std::string("Curl error: ") + curl_easy_strerror(res));
-    }
-    return response;
+        struct curl_slist* headers = nullptr;
+
+        headers = curl_slist_append(
+            headers,
+            "Content-Type: application/json"
+        );
+
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+
+        if (!body.empty()) {
+            curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
+
+            curl_easy_setopt(
+                curl,
+                CURLOPT_POSTFIELDSIZE,
+                static_cast<long>(body.size())
+            );
+        }
+
+        CURLcode res = curl_easy_perform(curl);
+
+        curl_slist_free_all(headers);
+        curl_easy_cleanup(curl);
+
+        if (res != CURLE_OK) {
+            throw std::runtime_error(std::string("Curl error: ") + curl_easy_strerror(res));
+        }
+        return response;
+
+
 
 }
 

@@ -54,7 +54,7 @@ void LoadEnvirnoment::Draw_Model()
     if (bebot.Head.meshCount > 0) DrawModel(bebot.Head, head, env.bebotSize, RAYWHITE);
     if (bebot.Body.meshCount > 0) DrawModel(bebot.Body, bebot.BodyPosition, env.bebotSize, RAYWHITE);
 
-    DrawGrid(10, 1.0f);
+    DrawGrid(15, 1.0f);
 }
 
 void LoadEnvirnoment::Draw_ImGui_Window()
@@ -151,7 +151,7 @@ LoadEnvirnoment::LoadEnvirnoment()
     LoadModels();
     LoadObjects();
     SetCameraPos();
-    SetTargetFPS(120);
+    SetTargetFPS(0);
 }
 
 LoadEnvirnoment::~LoadEnvirnoment()
