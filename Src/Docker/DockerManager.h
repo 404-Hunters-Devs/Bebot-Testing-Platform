@@ -11,8 +11,17 @@
 #include <nlohmann/json.hpp>
 #include <chrono>
 #include <cstdint>
+#include <thread>
 class DockerManager {
 
+    enum stats
+    {
+        Building,
+        NotBuilding,
+        BuildSucceeded,
+        BuildFailed
+    };
+    stats currentStat = NotBuilding;
     const std::string SocketPath = "/Users/alihamdy/.colima/default/docker.sock";
     std::string containerID;
     using json = nlohmann::json;
@@ -21,6 +30,7 @@ class DockerManager {
     void StartContainer();
     void StopContainer();
     void DeleteContainer();
+    void BuildWorker();
     void GetStats();
 
     std::chrono::steady_clock::time_point LastStatsUpdate = std::chrono::steady_clock::now();
@@ -37,6 +47,7 @@ class DockerManager {
         size_t nmemb,
         void* userData);
 
+    std::jthread worker;
 
 
 public:
@@ -48,6 +59,7 @@ public:
         Delete,
         stats
     };
+
 
     int RamLimit = 2;
     int CoreLimit = 2;

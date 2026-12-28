@@ -4,8 +4,9 @@
 
 #include "DockerManager.h"
 
-void DockerManager::BuildContainer()
-{   
+void DockerManager::BuildWorker(){
+
+    currentStat = Building;
     json result;
     std::string response = Request("POST" , "/v1.51/build?remote=https%3A%2F%2Fgithub.com%2Fyoboyali%2FBebot-Testing-Platform.git%23main%3ASrc%2FDocker&t=bebot-companion-robot:latest","");
         if (response.empty()) {
@@ -18,6 +19,16 @@ void DockerManager::BuildContainer()
     } catch (const json::parse_error& e) {
         std::cerr << "JSON Parse Error: " << e.what() << "\nRaw response: " << response << std::endl;
     }
+
+}
+void DockerManager::BuildContainer()
+{   
+    if (currentStat == Building){
+        return;
+    }
+
+    worker = std::jthread(&DockerManager::BuildWorker , this);
+
 }
 
 void DockerManager::StartContainer()
