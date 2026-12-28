@@ -5,12 +5,31 @@
 #include "DockerManager.h"
 
 void DockerManager::BuildContainer()
-{
+{   
     json result;
+    std::string response = Request("POST" , "/v1.51/build?remote=https%3A%2F%2Fgithub.com%2Fyoboyali%2FBebot-Testing-Platform.git%23main%3ASrc%2FDocker&t=bebot-companion-robot:latest","");
+        if (response.empty()) {
+        std::cerr << "Error: Empty response from Docker daemon." << std::endl;
+        return;
+    }
+
+    try {
+        result = json::parse(response);
+    } catch (const json::parse_error& e) {
+        std::cerr << "JSON Parse Error: " << e.what() << "\nRaw response: " << response << std::endl;
+    }
+}
+
+void DockerManager::StartContainer()
+{
+
+    int64_t ram  = (int64_t)RamLimit *  (1024 * 1024 * 1024);
+    int64_t core = (int64_t)CoreLimit * 1000000000;
+        json result;
     json config = {
         {"Image", "bebot-companion-robot"},
         {"HostConfig", {
-            {"NetworkMode", "bridge"}
+            {"NetworkMode", "bridge"} , {"Memory" , ram} , {"MemorySwap" , ram} , {"NanoCpus" , core}
         }}
     };
 
@@ -18,7 +37,7 @@ void DockerManager::BuildContainer()
 
     std::string response = Request(
         "POST",
-        "/v1.51/containers/create?name=bebot-test",
+        "/v1.51/containers/create?name=bebot-companion-robot",
         config.dump()
     );
 
@@ -35,11 +54,6 @@ void DockerManager::BuildContainer()
     }
 
     containerID = result["Id"];
-
-}
-
-void DockerManager::StartContainer()
-{
     Request("POST","/v1.51/containers/" + containerID + "/start" , "");
 }
 
@@ -52,7 +66,7 @@ void DockerManager::StopContainer()
 
 void DockerManager::DeleteContainer()
 {
-    Request("DELETE", "/v1.51/containers/bebot-test?force=true", "");
+    Request("DELETE", "/v1.51/containers/bebot-companion-robot?force=true", "");
 
 }
 
@@ -179,6 +193,6 @@ DockerManager::DockerManager()
 
 DockerManager::~DockerManager()
 {
-    Request("DELETE", "/v1.51/containers/bebot-test?force=true", "");
+    Request("DELETE", "/v1.51/containers/bebot-companion-robot?force=true", "");
 
 }

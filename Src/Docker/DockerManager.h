@@ -10,6 +10,7 @@
 #include "curl/curl.h"
 #include <nlohmann/json.hpp>
 #include <chrono>
+#include <cstdint>
 class DockerManager {
 
     const std::string SocketPath = "/Users/alihamdy/.colima/default/docker.sock";

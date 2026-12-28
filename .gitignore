@@ -2,3 +2,13 @@
 /rlImGui-main
 /Libraries
 .DS_Store
+# Build directories
+build/
+cmake-build-*/
+vcpkg_installed/
+
+# IDE and OS files
+.idea/
+.vscode/
+.DS_Store
+

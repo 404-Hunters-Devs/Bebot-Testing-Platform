@@ -89,7 +89,7 @@ void GuiWindow::ChatPanel(EnvSettings&)
     if (ImGui::BeginChild("History", ImVec2(0, -footer), ImGuiChildFlags_Borders)) {
         for (const ChatMessage& msg : history) {
             ImGui::PushStyleColor(ImGuiCol_Text, msg.fromUser ? BLUE : GREY);
-            ImGui::TextWrapped("%s: %s", msg.fromUser ? "You" : "Echo", msg.text.c_str());
+            ImGui::TextWrapped("%s: %s", msg.fromUser ? "You" : "Bebot", msg.text.c_str());
             ImGui::PopStyleColor();
         }
         if (scrollToBottom || ImGui::GetScrollY() >= ImGui::GetScrollMaxY())
