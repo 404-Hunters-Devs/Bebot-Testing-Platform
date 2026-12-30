@@ -1,10 +1,5 @@
-//
-// Created by Ali Hamdy on 13/12/2026.
-//
-
 #ifndef DOCKERMANAGER_H
 #define DOCKERMANAGER_H
-
 
 #include <iostream>
 #include "curl/curl.h"
@@ -12,6 +7,7 @@
 #include <chrono>
 #include <cstdint>
 #include <thread>
+
 class DockerManager {
 
     enum stats
@@ -22,7 +18,6 @@ class DockerManager {
         BuildFailed
     };
     stats currentStat = NotBuilding;
-    const std::string SocketPath = "/Users/alihamdy/.colima/default/docker.sock";
     std::string containerID;
     using json = nlohmann::json;
 
@@ -70,7 +65,5 @@ public:
 
 
 };
-
-
 
 #endif //DOCKERMANAGER_H
