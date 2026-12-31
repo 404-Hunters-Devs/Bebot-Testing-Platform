@@ -5,23 +5,13 @@
 #include <stdexcept>
 #include <cstring>
 
-void DockerManager::BuildWorker(){
+void DockerManager::BuildWorker(std::stop_token tok) {
+    if (tok.stop_requested()) return;
     currentStat = Building;
-    json result;
     try {
-        std::string response = Request("POST" , "/v1.51/build?remote=https%3A%2F%2Fgithub.com%2Fyoboyali%2FBebot-Testing-Platform.git%23main%3ASrc%2FDocker&t=bebot-companion-robot:latest","");
-        if (response.empty()) {
-            std::cerr << "Error: Empty response from Docker daemon." << std::endl;
-            currentStat = BuildFailed;
-            return;
-        }
-
-        try {
-            result = json::parse(response);
-        } catch (const json::parse_error& e) {
-            std::cerr << "JSON Parse Error: " << e.what() << "\nRaw response: " << response << std::endl;
-            currentStat = BuildFailed;
-        }
+        StreamRequest("POST", "/v1.51/build?remote=https%3A%2F%2Fgithub.com%2Fyoboyali%2FBebot-Testing-Platform.git%23main%3ASrc%2FDocker&t=bebot-companion-robot:latest", "", [this](const std::string& line) {
+            GetBuildProgress(line);
+        });
     } catch (const std::exception& e) {
         std::cerr << "BuildWorker exception: " << e.what() << std::endl;
         currentStat = BuildFailed;
@@ -178,24 +168,95 @@ std::string DockerManager::Request(const std::string &method, const std::string 
     return response;
 }
 
-size_t DockerManager::WriteCallback(char *contents, size_t size, size_t nmemb, void *userData)
-{
+struct StreamData {
+    std::string buffer;
+    std::function<void(const std::string&)> callback;
+};
+
+size_t DockerManager::StreamWriteCallback(char* contents, size_t size, size_t nmemb, void* userData) {
+    auto* data = static_cast<StreamData*>(userData);
     size_t totalSize = size * nmemb;
+    data->buffer.append(contents, totalSize);
+    
+    size_t pos = 0;
+    while ((pos = data->buffer.find('\n')) != std::string::npos) {
+        std::string line = data->buffer.substr(0, pos);
+        data->buffer.erase(0, pos + 1);
+        if (!line.empty()) {
+            data->callback(line);
+        }
+    }
+    return totalSize;
+}
+
+void DockerManager::StreamRequest(const std::string &method, const std::string &endpoint, const std::string &body, std::function<void(const std::string&)> callback)
+{
+    const char* envPath = std::getenv("DOCKER_SOCKET_PATH");
+    std::string socketPath = (envPath && *envPath) ? envPath : "/var/run/docker.sock";
+
+    auto check_setopt = [](CURLcode rc, const char* msg) {
+        if (rc != CURLE_OK) {
+            throw std::runtime_error(std::string(msg) + ": " + curl_easy_strerror(rc));
+        }
+    };
+
+    std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), &curl_easy_cleanup);
+    if (!curl) {
+        throw std::runtime_error("Failed to create CURL handle");
+    }
+
+    std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(nullptr, &curl_slist_free_all);
+    headers.reset(curl_slist_append(nullptr, "Content-Type: application/json"));
+    if (!headers) {
+        throw std::runtime_error("Failed to create CURL header list");
+    }
+
+    std::string url = "http://localhost" + endpoint;
+
+    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str()), "CURLOPT_URL");
+    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_UNIX_SOCKET_PATH, socketPath.c_str()), "CURLOPT_UNIX_SOCKET_PATH");
+    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_CUSTOMREQUEST, method.c_str()), "CURLOPT_CUSTOMREQUEST");
+    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_HTTPHEADER, headers.get()), "CURLOPT_HTTPHEADER");
+    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, 10000L), "CURLOPT_CONNECTTIMEOUT_MS");
+    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, 30000L), "CURLOPT_TIMEOUT_MS");
+
+    if (!body.empty()) {
+        check_setopt(curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, body.c_str()), "CURLOPT_POSTFIELDS");
+        check_setopt(curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size())), "CURLOPT_POSTFIELDSIZE");
+    }
+
+    StreamData streamData;
+    streamData.callback = callback;
+
+    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, StreamWriteCallback), "CURLOPT_WRITEFUNCTION");
+    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &streamData), "CURLOPT_WRITEDATA");
+
+    CURLcode res = curl_easy_perform(curl.get());
+    if (res != CURLE_OK) {
+        throw std::runtime_error(std::string("Curl error: ") + curl_easy_strerror(res));
+    }
+
+    if (!streamData.buffer.empty()) {
+        streamData.callback(streamData.buffer);
+    }
+}
+
+void DockerManager::GetBuildProgress(const std::string& line) {
     try {
-        auto* response = static_cast<std::string*>(userData);
-        const size_t maxSize = 16 * 1024 * 1024; // 16 MB
-        if (response->size() >= maxSize) {
-            return 0; // abort
+        json j = json::parse(line);
+        if (j.contains("error")) {
+            currentStat = BuildFailed;
+            std::cerr << "Build Error: " << j["error"].get<std::string>() << std::endl;
+        } else if (j.contains("stream")) {
+            // Progress stream, could be logged or stored
+        } else if (j.contains("status")) {
+            std::string status = j["status"].get<std::string>();
+            if (status.find("Successfully") != std::string::npos) {
+                currentStat = BuildSucceeded;
+            }
         }
-        size_t remaining = maxSize - response->size();
-        size_t toAppend = (totalSize <= remaining) ? totalSize : remaining;
-        response->append(contents, toAppend);
-        if (toAppend < totalSize) {
-            return 0; // abort if truncated
-        }
-        return totalSize;
     } catch (...) {
-        return 0;
+        // Ignore parse errors for partial lines or non-JSON
     }
 }
 
@@ -234,5 +295,26 @@ DockerManager::~DockerManager()
         Request("DELETE", "/v1.51/containers/bebot-companion-robot?force=true", "");
     } catch (const std::exception& e) {
         std::cerr << "Destructor exception: " << e.what() << std::endl;
+    }
+}
+
+size_t DockerManager::WriteCallback(char* contents, size_t size, size_t nmemb, void* userData)
+{
+    size_t totalSize = size * nmemb;
+    try {
+        auto* response = static_cast<std::string*>(userData);
+        const size_t maxSize = 16 * 1024 * 1024; // 16 MB
+        if (response->size() >= maxSize) {
+            return 0; // abort
+        }
+        size_t remaining = maxSize - response->size();
+        size_t toAppend = (totalSize <= remaining) ? totalSize : remaining;
+        response->append(contents, toAppend);
+        if (toAppend < totalSize) {
+            return 0; // abort if truncated
+        }
+        return totalSize;
+    } catch (...) {
+        return 0;
     }
 }
