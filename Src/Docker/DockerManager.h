@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdint>
 #include <thread>
+#include <functional>
 #include <atomic>
 
 class DockerManager {
@@ -26,8 +27,11 @@ class DockerManager {
     void StartContainer();
     void StopContainer();
     void DeleteContainer();
-    void BuildWorker();
+    void BuildWorker(std::stop_token tok);
     void GetStats();
+    void StreamRequest(const std::string& method, const std::string& endpoint, const std::string& body, std::function<void(const std::string&)> callback);
+    void GetBuildProgress(const std::string& line);
+    static size_t StreamWriteCallback(char* contents, size_t size, size_t nmemb, void* userData);
 
     std::chrono::steady_clock::time_point LastStatsUpdate = std::chrono::steady_clock::now();
     const std::chrono::seconds StatsInterval{20};
