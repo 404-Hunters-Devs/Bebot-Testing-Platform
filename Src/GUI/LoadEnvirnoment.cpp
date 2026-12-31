@@ -59,7 +59,7 @@ void LoadEnvirnoment::Draw_Model()
 
 void LoadEnvirnoment::Draw_ImGui_Window()
 {
-    ImguiWindow.CreateImGuiWindow(env);
+    ImguiWindow.CreateImGuiWindow(env , bar);
 }
 
 void LoadEnvirnoment::UpdateCamera()
@@ -165,13 +165,31 @@ LoadEnvirnoment::~LoadEnvirnoment()
     CloseWindow();
 
 }
+void LoadEnvirnoment::DrawProgressBar(){
+
+    const Color color = ColorFromNormalized({0.17f, 0.17f, 0.17f, 1.0f});
+    const int PosY = 50 , PosX = (width / 2) - 250;
+    const int Height = 10 , Width = 500;
+    float progress = bar.progress * Width;
+
+    Rectangle Frame(PosX , PosY , Width , Height);
+    Rectangle Progress(PosX , PosY , progress , Height);
+
+    DrawRectangleRounded(Frame , 0.8 , 10 , color);
+    DrawRectangleRounded(Progress , 0.8 , 10 , WHITE);
+}
 
 bool LoadEnvirnoment::render()
 {
     BeginDrawing();
 
     if (env.spawnRequested) { SpawnObject(); env.spawnRequested = false; }
-    ClearBackground(ColorFromNormalized({ env.background[0], env.background[1], env.background[2], 1.0f }));
+    ClearBackground(RAYWHITE);
+    // Draw gradient background using top and bottom colors
+    Color topColor = ColorFromNormalized({ env.background[0], env.background[1], env.background[2], 1.0f });
+    Color bottomColor = ColorFromNormalized({ env.backgroundBottom[0], env.backgroundBottom[1], env.backgroundBottom[2], 1.0f });
+    DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), topColor, bottomColor);
+
     rlImGuiBegin();
 
     BeginMode3D(camera);
@@ -181,7 +199,8 @@ bool LoadEnvirnoment::render()
     DrawObjects();
     EndMode3D();
 
-    DrawFPS(10, 10);
+    if(bar.startdrawing == true){DrawProgressBar();}
+
     Draw_ImGui_Window();
 
     rlImGuiEnd();

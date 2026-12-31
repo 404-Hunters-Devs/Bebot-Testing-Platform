@@ -5,11 +5,13 @@
 
 #include "imgui.h"
 #include "EnvSettings.h"
+#include "raylib.h"
+#include "rlImGui.h"
 #include "../Docker/DockerManager.h"
 
 class GuiWindow {
 public:
-    void CreateImGuiWindow(EnvSettings& env);
+    void CreateImGuiWindow(EnvSettings& env , ProgressBar& bar);
 
 private:
     struct ChatMessage { bool fromUser; std::string text; };
@@ -32,7 +34,7 @@ private:
     int   offset = 0;               
 
     void ApplyStyle();
-    void Toolbar();
+    void Toolbar(ProgressBar& bar);
     void ScenePanel(EnvSettings& env);
     void ChatPanel(EnvSettings& env);
     void StatsPanel(EnvSettings& env);

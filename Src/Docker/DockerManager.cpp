@@ -26,6 +26,11 @@ void DockerManager::BuildContainer()
 
     worker = std::jthread(&DockerManager::BuildWorker , this);
 }
+float DockerManager::GetBuildProgress(){
+
+    if(x == 1.0 || x > 1.0){x = 1.0;}
+    return x+=0.001;
+}
 
 void DockerManager::StartContainer()
 {
@@ -109,8 +114,8 @@ std::string DockerManager::Request(const std::string &method, const std::string 
 {
     // Determine socket path
     const char* envPath = std::getenv("DOCKER_SOCKET_PATH");
-    std::string socketPath = (envPath && *envPath) ? envPath : "/var/run/docker.sock";
-
+    //std::string socketPath = (envPath && *envPath) ? envPath : "/var/run/docker.sock";
+    std::string socketPath = "/Users/alihamdy/.colima/default/docker.sock";
     // Helper to check curl_setopt results
     auto check_setopt = [](CURLcode rc, const char* msg) {
         if (rc != CURLE_OK) {

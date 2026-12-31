@@ -4,11 +4,11 @@ namespace {
     constexpr float SIDE_WIDTH    = 300.0f;
     constexpr float BOTTOM_HEIGHT = 180.0f;
 
-    const ImVec4 GREEN (0.15f, 0.55f, 0.25f, 1.0f);
-    const ImVec4 RED   (0.70f, 0.20f, 0.20f, 1.0f);
-    const ImVec4 YELLOW(0.90f, 0.81f, 0.20f, 1.0f);
-    const ImVec4 BLUE  (0.45f, 0.75f, 1.00f, 1.0f);
-    const ImVec4 GREY  (0.80f, 0.80f, 0.80f, 1.0f);
+    const ImVec4 green (0.15f, 0.55f, 0.25f, 1.0f);
+    const ImVec4 red   (0.70f, 0.20f, 0.20f, 1.0f);
+    const ImVec4 yellow(0.90f, 0.81f, 0.20f, 1.0f);
+    const ImVec4 blue  (0.45f, 0.75f, 1.00f, 1.0f);
+    const ImVec4 grey  (0.80f, 0.80f, 0.80f, 1.0f);
 }
 
 void GuiWindow::ApplyStyle()
@@ -20,19 +20,25 @@ void GuiWindow::ApplyStyle()
     style.ItemSpacing  = ImVec2(8, 8);
 }
 
-void GuiWindow::Toolbar()
+void GuiWindow::Toolbar(ProgressBar& bar)
 {
     if (!ImGui::BeginMainMenuBar()) return;
+    if (bar.startdrawing == true){bar.progress = Docker.GetBuildProgress();}
+    if(bar.progress == 1.0 && bar.progress > 1.0){bar.startdrawing = false;}
+
 
     ImGui::TextUnformatted("Bebot Test");
     ImGui::Separator();
-    ImGui::TextColored(ContainerRunning ? GREEN : RED, ContainerRunning ? "Running" : "Stopped");
+    ImGui::TextColored(ContainerRunning ? green : red, ContainerRunning ? "Running" : "Stopped");
     ImGui::Separator();
 
-    if (ImGui::Button("Build Image")) Docker.PerformAction(DockerManager::Build);
+    if (ImGui::Button("Build Image")){ 
+        if(!bar.startdrawing == true){bar.startdrawing = true; bar.progress = 0.0;}
+        Docker.PerformAction(DockerManager::Build);
+    }
 
     const bool running = ContainerRunning;  
-    const ImVec4 base = running ? RED : GREEN;
+    const ImVec4 base = running ? red : green;
     const ImGuiCol ids[] = { ImGuiCol_Button, ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive };
     const float shade[]  = { 1.0f, 1.25f, 0.8f };
 
@@ -77,7 +83,12 @@ void GuiWindow::ScenePanel(EnvSettings& env)
     ImGui::SeparatorText("Scene");
     ImGui::SliderFloat("Bebot Size", &env.bebotSize, 1.0f, 10.0f, "%.1f");
     ImGui::SeparatorText("Background");
+    ImGui::SetNextItemWidth(140);
     ImGui::ColorPicker3("##Background", env.background,
+            ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoInputs);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(140);
+    ImGui::ColorPicker3("##BackgroundBottom", env.backgroundBottom,
             ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoInputs);
 
     ImGui::PopItemWidth();
@@ -88,7 +99,7 @@ void GuiWindow::ChatPanel(EnvSettings&)
     const float footer = ImGui::GetFrameHeightWithSpacing();
     if (ImGui::BeginChild("History", ImVec2(0, -footer), ImGuiChildFlags_Borders)) {
         for (const ChatMessage& msg : history) {
-            ImGui::PushStyleColor(ImGuiCol_Text, msg.fromUser ? BLUE : GREY);
+            ImGui::PushStyleColor(ImGuiCol_Text, msg.fromUser ? blue : grey);
             ImGui::TextWrapped("%s: %s", msg.fromUser ? "You" : "Bebot", msg.text.c_str());
             ImGui::PopStyleColor();
         }
@@ -141,7 +152,7 @@ void GuiWindow::StatsPanel(EnvSettings&)
     if (log.size() > MAX_LOG) log.erase(log.begin(), log.end() - MAX_LOG);
 
     if (ImGui::BeginChild("LogView", ImVec2(0, 0), ImGuiChildFlags_Borders)) {
-        ImGui::PushStyleColor(ImGuiCol_Text, YELLOW);
+        ImGui::PushStyleColor(ImGuiCol_Text, yellow);
         for (const std::string& line : log)
             ImGui::TextWrapped("%s", line.c_str());
         ImGui::PopStyleColor();
@@ -153,11 +164,11 @@ void GuiWindow::StatsPanel(EnvSettings&)
     ImGui::EndTable();
 }
 
-void GuiWindow::CreateImGuiWindow(EnvSettings& env)
+void GuiWindow::CreateImGuiWindow(EnvSettings& env , ProgressBar& bar)
 {
     if (!styleApplied) { ApplyStyle(); styleApplied = true; }
 
-    Toolbar();  // first, so WorkPos/WorkSize exclude it
+    Toolbar(bar);  // first, so WorkPos/WorkSize exclude it
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
     const ImVec2 o = vp->WorkPos;
