@@ -23,9 +23,9 @@ void GuiWindow::ApplyStyle()
 void GuiWindow::Toolbar(ProgressBar& bar)
 {
     if (!ImGui::BeginMainMenuBar()) return;
-    if (bar.startdrawing == true){bar.progress = Docker.GetBuildProgress();}
-    if(bar.progress == 1.0 && bar.progress > 1.0){bar.startdrawing = false;}
-
+    if(bar.startdrawing == true){bar.progress = Docker.progress;}
+    if(bar.progress == 1.0 || bar.progress > 1.0){
+        bar.startdrawing = false;}
 
     ImGui::TextUnformatted("Bebot Test");
     ImGui::Separator();
@@ -33,7 +33,7 @@ void GuiWindow::Toolbar(ProgressBar& bar)
     ImGui::Separator();
 
     if (ImGui::Button("Build Image")){ 
-        if(!bar.startdrawing == true){bar.startdrawing = true; bar.progress = 0.0;}
+        if(bar.startdrawing == false){bar.startdrawing = true; bar.progress = 0.0;}
         Docker.PerformAction(DockerManager::Build);
     }
 
