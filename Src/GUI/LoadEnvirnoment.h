@@ -66,6 +66,7 @@ void Draw_ImGui_Window();
 void UpdateCamera();
 void SpawnObject();
 void DrawObjects();
+void DrawProgressBar();
 void ClampModelSize(Model *model);
 
 const float rotateSpeed = 0.005f;
@@ -78,6 +79,7 @@ float yaw = 45.0f * DEG2RAD;
 float pitch = 25.0f * DEG2RAD;
 
 EnvSettings env;
+ProgressBar bar;
 
 int ObjectNum = 0;
 int rotation = 0;

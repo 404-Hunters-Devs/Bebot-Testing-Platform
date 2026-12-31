@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdint>
 #include <thread>
+#include <atomic>
 
 class DockerManager {
 
@@ -17,7 +18,7 @@ class DockerManager {
         BuildSucceeded,
         BuildFailed
     };
-    stats currentStat = NotBuilding;
+    std::atomic<stats>currentStat = NotBuilding;
     std::string containerID;
     using json = nlohmann::json;
 
@@ -43,7 +44,7 @@ class DockerManager {
         void* userData);
 
     std::jthread worker;
-
+    float x = 0.0;
 
 public:
     enum actions
@@ -59,6 +60,7 @@ public:
     int RamLimit = 2;
     int CoreLimit = 2;
 
+    float GetBuildProgress();
     void PerformAction(actions action);
     DockerManager();
     ~DockerManager();

@@ -59,7 +59,7 @@ void LoadEnvirnoment::Draw_Model()
 
 void LoadEnvirnoment::Draw_ImGui_Window()
 {
-    ImguiWindow.CreateImGuiWindow(env);
+    ImguiWindow.CreateImGuiWindow(env , bar);
 }
 
 void LoadEnvirnoment::UpdateCamera()
@@ -165,6 +165,19 @@ LoadEnvirnoment::~LoadEnvirnoment()
     CloseWindow();
 
 }
+void LoadEnvirnoment::DrawProgressBar(){
+
+    const Color color = ColorFromNormalized({0.17f, 0.17f, 0.17f, 1.0f});
+    const int PosY = 50 , PosX = (width / 2) - 250;
+    const int Height = 10 , Width = 500;
+    float progress = bar.progress * Width;
+
+    Rectangle Frame(PosX , PosY , Width , Height);
+    Rectangle Progress(PosX , PosY , progress , Height);
+
+    DrawRectangleRounded(Frame , 0.8 , 10 , color);
+    DrawRectangleRounded(Progress , 0.8 , 10 , WHITE);
+}
 
 bool LoadEnvirnoment::render()
 {
@@ -186,7 +199,8 @@ bool LoadEnvirnoment::render()
     DrawObjects();
     EndMode3D();
 
-    DrawFPS(10, 10);
+    if(bar.startdrawing == true){DrawProgressBar();}
+
     Draw_ImGui_Window();
 
     rlImGuiEnd();

@@ -13,5 +13,9 @@ struct EnvSettings {
     float bebotSize  = 10.0f;
     bool  spawnRequested = false;
 };
+struct ProgressBar{
+    float progress = 0.0;
+    bool startdrawing = false;
+};
 
 #endif //ENV_H
