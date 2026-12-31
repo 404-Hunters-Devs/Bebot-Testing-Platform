@@ -171,7 +171,12 @@ bool LoadEnvirnoment::render()
     BeginDrawing();
 
     if (env.spawnRequested) { SpawnObject(); env.spawnRequested = false; }
-    ClearBackground(ColorFromNormalized({ env.background[0], env.background[1], env.background[2], 1.0f }));
+    ClearBackground(RAYWHITE);
+    // Draw gradient background using top and bottom colors
+    Color topColor = ColorFromNormalized({ env.background[0], env.background[1], env.background[2], 1.0f });
+    Color bottomColor = ColorFromNormalized({ env.backgroundBottom[0], env.backgroundBottom[1], env.backgroundBottom[2], 1.0f });
+    DrawRectangleGradientV(0, 0, GetScreenWidth(), GetScreenHeight(), topColor, bottomColor);
+
     rlImGuiBegin();
 
     BeginMode3D(camera);

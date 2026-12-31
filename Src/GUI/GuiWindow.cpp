@@ -77,7 +77,12 @@ void GuiWindow::ScenePanel(EnvSettings& env)
     ImGui::SeparatorText("Scene");
     ImGui::SliderFloat("Bebot Size", &env.bebotSize, 1.0f, 10.0f, "%.1f");
     ImGui::SeparatorText("Background");
+    ImGui::SetNextItemWidth(140);
     ImGui::ColorPicker3("##Background", env.background,
+            ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoInputs);
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(140);
+    ImGui::ColorPicker3("##BackgroundBottom", env.backgroundBottom,
             ImGuiColorEditFlags_PickerHueWheel | ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_NoInputs);
 
     ImGui::PopItemWidth();
