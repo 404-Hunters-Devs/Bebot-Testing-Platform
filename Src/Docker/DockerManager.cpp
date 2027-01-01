@@ -10,7 +10,7 @@ void DockerManager::BuildWorker(std::stop_token tok) {
     if (tok.stop_requested()) return;
     try {
         StreamRequest("POST", "/v1.51/build?remote=https%3A%2F%2Fgithub.com%2Fyoboyali%2FBebot-Testing-Platform.git%23main%3ASrc%2FDocker&t=bebot-companion-robot:latest", "", [this](const std::string& line) {
-            GetBuildProgress(line);
+            BuildProgress(line);
         });
     } catch (const std::exception& e) {
         std::cerr << "BuildWorker exception: " << e.what() << std::endl;
@@ -23,11 +23,7 @@ void DockerManager::BuildContainer()
     if (currentStat.exchange(Building) == Building){
         return;
     }
-
-    worker = std::jthread(&DockerManager::BuildWorker , this);
-}
-float DockerManager::GetBuildProgress(){
-    return x.load();
+    worker = std::jthread([this](std::stop_token st) {BuildWorker(st);});
 }
 
 void DockerManager::StartContainer()
@@ -208,7 +204,8 @@ size_t DockerManager::StreamWriteCallback(char* contents, size_t size, size_t nm
 void DockerManager::StreamRequest(const std::string &method, const std::string &endpoint, const std::string &body, std::function<void(const std::string&)> callback)
 {
     const char* envPath = std::getenv("DOCKER_SOCKET_PATH");
-    std::string socketPath = (envPath && *envPath) ? envPath : "/var/run/docker.sock";
+    //std::string socketPath = (envPath && *envPath) ? envPath : "/var/run/docker.sock";
+    std::string socketPath = "/Users/alihamdy/.colima/default/docker.sock";
 
     std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), &curl_easy_cleanup);
     if (!curl) {
@@ -232,7 +229,30 @@ void DockerManager::StreamRequest(const std::string &method, const std::string &
     }
 }
 
-void DockerManager::GetBuildProgress(const std::string& line) {
+
+float DockerManager::ExtractBuildProgress(const std::string& line) {
+    static const std::regex stepRegex(
+        R"(Step\s+(\d+)\s*/\s*(\d+))"
+    );
+
+    std::smatch match;
+
+    if (!std::regex_search(line, match, stepRegex)) {
+        return -1.0f; 
+    }
+
+    int currentStep = std::stoi(match[1].str());
+    int totalSteps = std::stoi(match[2].str());
+
+    if (totalSteps <= 0) {
+        return -1.0f;
+    }
+    float temp = (static_cast<float>(currentStep) / totalSteps);
+    if (temp > -1){progress = temp;}
+    return progress;
+}
+
+void DockerManager::BuildProgress(const std::string& line) {
     try {
         json j = json::parse(line);
         if (j.contains("error")) {

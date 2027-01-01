@@ -74,7 +74,7 @@ const float zoomSpeed = 1.0f;
 const float maxPitch = 89.0f * DEG2RAD;
 const float maxSize = 2.5;
 
-float distance = 10.0f;
+float distance = 15.0f;
 float yaw = 45.0f * DEG2RAD;
 float pitch = 25.0f * DEG2RAD;
 

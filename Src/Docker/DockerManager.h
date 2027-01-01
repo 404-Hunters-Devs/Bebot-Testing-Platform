@@ -30,8 +30,9 @@ class DockerManager {
     void DeleteContainer();
     void BuildWorker(std::stop_token tok);
     void GetStats();
+    float ExtractBuildProgress(const std::string& line);
     void StreamRequest(const std::string& method, const std::string& endpoint, const std::string& body, std::function<void(const std::string&)> callback);
-    void GetBuildProgress(const std::string& line);
+
     static size_t StreamWriteCallback(char* contents, size_t size, size_t nmemb, void* userData);
 
     std::chrono::steady_clock::time_point LastStatsUpdate = std::chrono::steady_clock::now();
@@ -76,8 +77,10 @@ public:
     int RamLimit = 2;
     int CoreLimit = 2;
 
-    float GetBuildProgress();
+    float progress = 0.0;
+
     void PerformAction(actions action);
+    void BuildProgress(const std::string& line);
     DockerManager();
     ~DockerManager();
 
