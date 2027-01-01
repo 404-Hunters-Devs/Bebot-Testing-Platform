@@ -4,10 +4,10 @@
 #include <cstdlib>
 #include <stdexcept>
 #include <cstring>
+#include <regex>
 
 void DockerManager::BuildWorker(std::stop_token tok) {
     if (tok.stop_requested()) return;
-    currentStat = Building;
     try {
         StreamRequest("POST", "/v1.51/build?remote=https%3A%2F%2Fgithub.com%2Fyoboyali%2FBebot-Testing-Platform.git%23main%3ASrc%2FDocker&t=bebot-companion-robot:latest", "", [this](const std::string& line) {
             GetBuildProgress(line);
@@ -20,16 +20,14 @@ void DockerManager::BuildWorker(std::stop_token tok) {
 
 void DockerManager::BuildContainer()
 {   
-    if (currentStat == Building){
+    if (currentStat.exchange(Building) == Building){
         return;
     }
 
     worker = std::jthread(&DockerManager::BuildWorker , this);
 }
 float DockerManager::GetBuildProgress(){
-
-    if(x == 1.0 || x > 1.0){x = 1.0;}
-    return x+=0.001;
+    return x.load();
 }
 
 void DockerManager::StartContainer()
@@ -223,7 +221,7 @@ void DockerManager::StreamRequest(const std::string &method, const std::string &
     check_setopt(curl_easy_setopt(curl.get(), CURLOPT_CUSTOMREQUEST, method.c_str()), "CURLOPT_CUSTOMREQUEST");
     check_setopt(curl_easy_setopt(curl.get(), CURLOPT_HTTPHEADER, headers.get()), "CURLOPT_HTTPHEADER");
     check_setopt(curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, 10000L), "CURLOPT_CONNECTTIMEOUT_MS");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, 30000L), "CURLOPT_TIMEOUT_MS");
+    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, 0L), "CURLOPT_TIMEOUT_MS");
 
     if (!body.empty()) {
         check_setopt(curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, body.c_str()), "CURLOPT_POSTFIELDS");
@@ -252,12 +250,30 @@ void DockerManager::GetBuildProgress(const std::string& line) {
         if (j.contains("error")) {
             currentStat = BuildFailed;
             std::cerr << "Build Error: " << j["error"].get<std::string>() << std::endl;
-        } else if (j.contains("stream")) {
-            // Progress stream, could be logged or stored
+            x = 0.0f;
+            return;
+        }
+        
+        std::string stream;
+        if (j.contains("stream")) {
+            stream = j["stream"].get<std::string>();
         } else if (j.contains("status")) {
-            std::string status = j["status"].get<std::string>();
-            if (status.find("Successfully") != std::string::npos) {
-                currentStat = BuildSucceeded;
+            stream = j["status"].get<std::string>();
+        }
+        
+        if (stream.find("Successfully") != std::string::npos) {
+            currentStat = BuildSucceeded;
+            x = 1.0f;
+            return;
+        }
+        
+        static const std::regex stepRegex("Step (\\d+)/(\\d+)");
+        std::smatch match;
+        if (std::regex_search(stream, match, stepRegex)) {
+            int current = std::stoi(match[1].str());
+            int total = std::stoi(match[2].str());
+            if (total > 0) {
+                x = static_cast<float>(current - 1) / static_cast<float>(total);
             }
         }
     } catch (...) {

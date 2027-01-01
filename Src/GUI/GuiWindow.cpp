@@ -23,8 +23,12 @@ void GuiWindow::ApplyStyle()
 void GuiWindow::Toolbar(ProgressBar& bar)
 {
     if (!ImGui::BeginMainMenuBar()) return;
-    if (bar.startdrawing == true){bar.progress = Docker.GetBuildProgress();}
-    if(bar.progress == 1.0 && bar.progress > 1.0){bar.startdrawing = false;}
+    if (bar.startdrawing == true){
+        bar.progress = Docker.GetBuildProgress();
+        if (!Docker.IsBuilding()) {
+            bar.startdrawing = false;
+        }
+    }
 
 
     ImGui::TextUnformatted("Bebot Test");

@@ -9,6 +9,7 @@
 #include <thread>
 #include <functional>
 #include <atomic>
+#include <regex>
 
 class DockerManager {
 
@@ -48,9 +49,10 @@ class DockerManager {
         void* userData);
 
     std::jthread worker;
-    float x = 0.0;
+    std::atomic<float> x = 0.0f;
 
 public:
+    bool IsBuilding() const { return currentStat == Building; }
     enum actions
     {
         Build,
