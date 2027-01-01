@@ -53,6 +53,8 @@ void GuiWindow::Toolbar(ProgressBar& bar)
         ImGui::PushStyleColor(ids[i], ImVec4(base.x * shade[i], base.y * shade[i], base.z * shade[i], 1.0f));
     if (ImGui::Button(running ? "Stop###Power" : "Start###Power")) {
         ContainerRunning = !running;
+        if (running) Docker.StopStatsThread();
+        else Docker.StartStatsThread();
         Docker.PerformAction(running ? DockerManager::Stop : DockerManager::Start);
     }
     ImGui::PopStyleColor(3);
@@ -148,6 +150,9 @@ void GuiWindow::StatsPanel(EnvSettings&)
     const float limits[] = { 100.0f * Docker.CoreLimit, 100.0f };
 
     for (int i = 0; i < 2; ++i) {
+        usage[i][offset % SAMPLES] = (i == 0) ? Docker.cpuUsage : Docker.ramUsage;
+        offset++;
+        
         ImGui::TableNextColumn();
         ImGui::PushID(i);
         ImGui::Text("%s  %.1f%%", names[i], usage[i][(offset + SAMPLES - 1) % SAMPLES]);

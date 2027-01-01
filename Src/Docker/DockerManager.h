@@ -55,8 +55,12 @@ class DockerManager {
 
     std::jthread worker;
     std::atomic<float> progress = 0.0f;
+    std::jthread statsWorker;
 
 public:
+    std::atomic<float> cpuUsage = 0.0f;
+    std::atomic<float> ramUsage = 0.0f;
+
     enum actions
     {
         Build,
@@ -80,6 +84,9 @@ public:
     std::atomic<BuildStatus>currentStat = NotBuilding;
 
     void PerformAction(actions action);
+    void StartStatsThread();
+    void StopStatsThread();
+    void StatsWorker(std::stop_token tok);
     float GetProgress(){return progress;}
     DockerManager();
     ~DockerManager();
