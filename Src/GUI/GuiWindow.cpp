@@ -36,11 +36,14 @@ void GuiWindow::Toolbar(ProgressBar& bar)
     ImGui::TextColored(ContainerRunning ? green : red, ContainerRunning ? "Running" : "Stopped");
     ImGui::Separator();
 
-    if (ImGui::Button("Build Image")){ 
+    ImGui::BeginDisabled(Docker.IsBuilding());
+    if (ImGui::Button("Build Image")) {
         if(!bar.startdrawing == true){bar.startdrawing = true; bar.progress = 0.0;}
         Docker.PerformAction(DockerManager::Build);
     }
+    ImGui::EndDisabled();
 
+    ImGui::BeginDisabled(Docker.IsBuilding());
     const bool running = ContainerRunning;  
     const ImVec4 base = running ? red : green;
     const ImGuiCol ids[] = { ImGuiCol_Button, ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive };
@@ -53,6 +56,7 @@ void GuiWindow::Toolbar(ProgressBar& bar)
         Docker.PerformAction(running ? DockerManager::Stop : DockerManager::Start);
     }
     ImGui::PopStyleColor(3);
+    ImGui::EndDisabled();
 
     if (ImGui::Button(OnlineContainer ? "Local###Mode" : "Online###Mode"))
         OnlineContainer = !OnlineContainer;
