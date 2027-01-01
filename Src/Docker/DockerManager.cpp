@@ -5,6 +5,8 @@
 #include <stdexcept>
 #include <cstring>
 #include <regex>
+#include <thread>
+#include <algorithm>
 
 void DockerManager::BuildWorker(std::stop_token tok) {
     if (tok.stop_requested()) return;
@@ -97,6 +99,17 @@ void DockerManager::GetStats()
         try
         {
             result = json::parse(response);
+            
+            if (result.contains("cpu_stats") && result.contains("precpu_stats") && result.contains("memory_stats")) {
+                auto cpuTotal = result["cpu_stats"]["cpu_usage"]["total_usage"].get<uint64_t>();
+                auto preCpuTotal = result["precpu_stats"]["cpu_usage"]["total_usage"].get<uint64_t>();
+                float cpuDiff = std::max(0.0f, static_cast<float>(cpuTotal - preCpuTotal) / 10000000.0f);
+                cpuUsage = std::min(cpuDiff, 100.0f);
+
+                auto memUsage = result["memory_stats"]["usage"].get<uint64_t>();
+                auto memLimit = result["memory_stats"]["limit"].get<uint64_t>();
+                ramUsage = memLimit > 0 ? (static_cast<float>(memUsage) / memLimit) * 100.0f : 0.0f;
+            }
         }
         catch (const json::parse_error& e)
         {
@@ -314,10 +327,30 @@ DockerManager::DockerManager()
 
 DockerManager::~DockerManager()
 {
+    StopStatsThread();
     try {
         Request("DELETE", "/v1.51/containers/bebot-companion-robot?force=true", "");
     } catch (const std::exception& e) {
         std::cerr << "Destructor exception: " << e.what() << std::endl;
+    }
+}
+
+void DockerManager::StartStatsThread() {
+    if (statsWorker.joinable()) return;
+    statsWorker = std::jthread([this](std::stop_token tok) { StatsWorker(tok); });
+}
+
+void DockerManager::StopStatsThread() {
+    if (statsWorker.joinable()) {
+        statsWorker.request_stop();
+        statsWorker.join();
+    }
+}
+
+void DockerManager::StatsWorker(std::stop_token tok) {
+    while (!tok.stop_requested()) {
+        GetStats();
+        std::this_thread::sleep_for(std::chrono::seconds(1));
     }
 }
 
