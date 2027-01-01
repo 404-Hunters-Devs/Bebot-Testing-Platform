@@ -13,14 +13,7 @@
 
 class DockerManager {
 
-    enum stats
-    {
-        Building,
-        NotBuilding,
-        BuildSucceeded,
-        BuildFailed
-    };
-    std::atomic<stats>currentStat = NotBuilding;
+
     std::string containerID;
     using json = nlohmann::json;
 
@@ -30,6 +23,7 @@ class DockerManager {
     void DeleteContainer();
     void BuildWorker(std::stop_token tok);
     void GetStats();
+    void BuildProgress(const std::string& line);
     float ExtractBuildProgress(const std::string& line);
     void StreamRequest(const std::string& method, const std::string& endpoint, const std::string& body, std::function<void(const std::string&)> callback);
 
@@ -60,27 +54,33 @@ class DockerManager {
         void* userData);
 
     std::jthread worker;
-    std::atomic<float> x = 0.0f;
+    std::atomic<float> progress = 0.0f;
 
 public:
-    bool IsBuilding() const { return currentStat == Building; }
     enum actions
     {
         Build,
         Start,
         Stop,
         Delete,
-        stats
+        status
     };
-
+    enum BuildStatus
+    {
+        Building,
+        NotBuilding,
+        BuildSucceeded,
+        BuildFailed
+    };
 
     int RamLimit = 2;
     int CoreLimit = 2;
 
-    float progress = 0.0;
+    //float progress = 0.0;
+    std::atomic<BuildStatus>currentStat = NotBuilding;
 
     void PerformAction(actions action);
-    void BuildProgress(const std::string& line);
+    float GetProgress(){return progress;}
     DockerManager();
     ~DockerManager();
 

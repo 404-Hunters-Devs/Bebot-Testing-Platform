@@ -24,8 +24,8 @@ void GuiWindow::Toolbar(ProgressBar& bar)
 {
     if (!ImGui::BeginMainMenuBar()) return;
     if (bar.startdrawing == true){
-        bar.progress = Docker.GetBuildProgress();
-        if (!Docker.IsBuilding()) {
+        bar.progress = Docker.GetProgress();
+        if (Docker.currentStat == Docker.BuildSucceeded){
             bar.startdrawing = false;
         }
     }
@@ -36,14 +36,14 @@ void GuiWindow::Toolbar(ProgressBar& bar)
     ImGui::TextColored(ContainerRunning ? green : red, ContainerRunning ? "Running" : "Stopped");
     ImGui::Separator();
 
-    ImGui::BeginDisabled(Docker.IsBuilding());
+    ImGui::BeginDisabled(Docker.currentStat == Docker.Building);
     if (ImGui::Button("Build Image")) {
         if(!bar.startdrawing == true){bar.startdrawing = true; bar.progress = 0.0;}
         Docker.PerformAction(DockerManager::Build);
     }
     ImGui::EndDisabled();
 
-    ImGui::BeginDisabled(Docker.IsBuilding());
+    ImGui::BeginDisabled(Docker.currentStat == Docker.Building);
     const bool running = ContainerRunning;  
     const ImVec4 base = running ? red : green;
     const ImGuiCol ids[] = { ImGuiCol_Button, ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive };
@@ -154,7 +154,7 @@ void GuiWindow::StatsPanel(EnvSettings&)
         ImGui::PlotLines("##usage", usage[i], SAMPLES, offset, nullptr, 0.0f, limits[i], ImVec2(-1.0f, 80.0f));
         ImGui::PopID();
     }
-    if (ImGui::Button("Get Stats")) Docker.PerformAction(DockerManager::stats);
+    if (ImGui::Button("Get Stats")) Docker.PerformAction(DockerManager::status);
 
     ImGui::TableNextColumn();
     if (log.size() > MAX_LOG) log.erase(log.begin(), log.end() - MAX_LOG);

@@ -23,6 +23,7 @@ void DockerManager::BuildContainer()
     if (currentStat.exchange(Building) == Building){
         return;
     }
+    currentStat = Building;
     worker = std::jthread([this](std::stop_token st) {BuildWorker(st);});
 }
 
@@ -252,38 +253,31 @@ float DockerManager::ExtractBuildProgress(const std::string& line) {
     return progress;
 }
 
+
 void DockerManager::BuildProgress(const std::string& line) {
     try {
         json j = json::parse(line);
         if (j.contains("error")) {
             currentStat = BuildFailed;
             std::cerr << "Build Error: " << j["error"].get<std::string>() << std::endl;
-            x = 0.0f;
+            progress = 0.0f;
             return;
         }
         
         std::string stream;
         if (j.contains("stream")) {
             stream = j["stream"].get<std::string>();
+            ExtractBuildProgress(stream);
         } else if (j.contains("status")) {
             stream = j["status"].get<std::string>();
         }
         
         if (stream.find("Successfully") != std::string::npos) {
             currentStat = BuildSucceeded;
-            x = 1.0f;
+            progress = 1.0f;
             return;
         }
         
-        static const std::regex stepRegex("Step (\\d+)/(\\d+)");
-        std::smatch match;
-        if (std::regex_search(stream, match, stepRegex)) {
-            int current = std::stoi(match[1].str());
-            int total = std::stoi(match[2].str());
-            if (total > 0) {
-                x = static_cast<float>(current - 1) / static_cast<float>(total);
-            }
-        }
     } catch (...) {
         // Ignore parse errors for partial lines or non-JSON
     }
@@ -305,7 +299,7 @@ void DockerManager::PerformAction(actions action)
             case Delete:
                 DeleteContainer();
                 break;
-            case stats:
+            case status:
                 GetStats();
                 break;
         }
