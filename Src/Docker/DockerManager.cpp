@@ -4,10 +4,10 @@
 #include <cstdlib>
 #include <stdexcept>
 #include <cstring>
+#include <regex>
 
 void DockerManager::BuildWorker(std::stop_token tok) {
     if (tok.stop_requested()) return;
-    currentStat = Building;
     try {
         StreamRequest("POST", "/v1.51/build?remote=https%3A%2F%2Fgithub.com%2Fyoboyali%2FBebot-Testing-Platform.git%23main%3ASrc%2FDocker&t=bebot-companion-robot:latest", "", [this](const std::string& line) {
             BuildProgress(line);
@@ -20,7 +20,7 @@ void DockerManager::BuildWorker(std::stop_token tok) {
 
 void DockerManager::BuildContainer()
 {   
-    if (currentStat == Building){
+    if (currentStat.exchange(Building) == Building){
         return;
     }
     worker = std::jthread([this](std::stop_token st) {BuildWorker(st);});
@@ -104,56 +104,69 @@ void DockerManager::GetStats()
     }
 }
 
-std::string DockerManager::Request(const std::string &method, const std::string &endpoint, const std::string &body)
+CURLcode DockerManager::PerformCurlRequest(
+    CURL* curl,
+    const std::string& endpoint,
+    const std::string& socketPath,
+    const std::string& method,
+    const std::string& body,
+    curl_write_callback writeFunc,
+    void* writeData,
+    long timeoutMs)
 {
-    // Determine socket path
-    const char* envPath = std::getenv("DOCKER_SOCKET_PATH");
-    //std::string socketPath = (envPath && *envPath) ? envPath : "/var/run/docker.sock";
-    std::string socketPath = "/Users/alihamdy/.colima/default/docker.sock";
-    // Helper to check curl_setopt results
     auto check_setopt = [](CURLcode rc, const char* msg) {
         if (rc != CURLE_OK) {
             throw std::runtime_error(std::string(msg) + ": " + curl_easy_strerror(rc));
         }
     };
 
-    // Create CURL handle with unique_ptr
-    std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), &curl_easy_cleanup);
-    if (!curl) {
-        throw std::runtime_error("Failed to create CURL handle");
-    }
-
-    // Create header list with unique_ptr
     std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(nullptr, &curl_slist_free_all);
     headers.reset(curl_slist_append(nullptr, "Content-Type: application/json"));
     if (!headers) {
         throw std::runtime_error("Failed to create CURL header list");
     }
 
-    std::string response;
     std::string url = "http://localhost" + endpoint;
 
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str()), "CURLOPT_URL");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_UNIX_SOCKET_PATH, socketPath.c_str()), "CURLOPT_UNIX_SOCKET_PATH");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, WriteCallback), "CURLOPT_WRITEFUNCTION");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &response), "CURLOPT_WRITEDATA");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_CUSTOMREQUEST, method.c_str()), "CURLOPT_CUSTOMREQUEST");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_HTTPHEADER, headers.get()), "CURLOPT_HTTPHEADER");
-
-    // Always set 10s connect timeout
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, 10000L), "CURLOPT_CONNECTTIMEOUT_MS");
-
-    // Set overall timeout unless building
-    if (endpoint.rfind("/v1.51/build", 0) != 0) {
-        check_setopt(curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, 30000L), "CURLOPT_TIMEOUT_MS");
-    }
+    check_setopt(curl_easy_setopt(curl, CURLOPT_URL, url.c_str()), "CURLOPT_URL");
+    check_setopt(curl_easy_setopt(curl, CURLOPT_UNIX_SOCKET_PATH, socketPath.c_str()), "CURLOPT_UNIX_SOCKET_PATH");
+    check_setopt(curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, method.c_str()), "CURLOPT_CUSTOMREQUEST");
+    check_setopt(curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers.get()), "CURLOPT_HTTPHEADER");
+    check_setopt(curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 10000L), "CURLOPT_CONNECTTIMEOUT_MS");
+    check_setopt(curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, timeoutMs), "CURLOPT_TIMEOUT_MS");
 
     if (!body.empty()) {
-        check_setopt(curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, body.c_str()), "CURLOPT_POSTFIELDS");
-        check_setopt(curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size())), "CURLOPT_POSTFIELDSIZE");
+        check_setopt(curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str()), "CURLOPT_POSTFIELDS");
+        check_setopt(curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size())), "CURLOPT_POSTFIELDSIZE");
     }
 
-    CURLcode res = curl_easy_perform(curl.get());
+    check_setopt(curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeFunc), "CURLOPT_WRITEFUNCTION");
+    check_setopt(curl_easy_setopt(curl, CURLOPT_WRITEDATA, writeData), "CURLOPT_WRITEDATA");
+
+    return curl_easy_perform(curl);
+}
+
+std::string DockerManager::Request(const std::string &method, const std::string &endpoint, const std::string &body)
+{
+    std::string socketPath = "/Users/alihamdy/.colima/default/docker.sock";
+
+    std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), &curl_easy_cleanup);
+    if (!curl) {
+        throw std::runtime_error("Failed to create CURL handle");
+    }
+
+    std::string response;
+
+    long timeoutMs = 30000;
+    if (endpoint.rfind("/v1.51/build", 0) == 0) {
+        timeoutMs = 0;
+    }
+
+    CURLcode res = PerformCurlRequest(
+        curl.get(), endpoint, socketPath, method, body,
+        WriteCallback, &response, timeoutMs
+    );
+
     if (res != CURLE_OK) {
         throw std::runtime_error(std::string("Curl error: ") + curl_easy_strerror(res));
     }
@@ -194,44 +207,19 @@ void DockerManager::StreamRequest(const std::string &method, const std::string &
     //std::string socketPath = (envPath && *envPath) ? envPath : "/var/run/docker.sock";
     std::string socketPath = "/Users/alihamdy/.colima/default/docker.sock";
 
-    auto check_setopt = [](CURLcode rc, const char* msg) {
-        if (rc != CURLE_OK) {
-            throw std::runtime_error(std::string(msg) + ": " + curl_easy_strerror(rc));
-        }
-    };
-
     std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), &curl_easy_cleanup);
     if (!curl) {
         throw std::runtime_error("Failed to create CURL handle");
     }
 
-    std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(nullptr, &curl_slist_free_all);
-    headers.reset(curl_slist_append(nullptr, "Content-Type: application/json"));
-    if (!headers) {
-        throw std::runtime_error("Failed to create CURL header list");
-    }
-
-    std::string url = "http://localhost" + endpoint;
-
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str()), "CURLOPT_URL");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_UNIX_SOCKET_PATH, socketPath.c_str()), "CURLOPT_UNIX_SOCKET_PATH");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_CUSTOMREQUEST, method.c_str()), "CURLOPT_CUSTOMREQUEST");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_HTTPHEADER, headers.get()), "CURLOPT_HTTPHEADER");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, 10000L), "CURLOPT_CONNECTTIMEOUT_MS");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, 30000L), "CURLOPT_TIMEOUT_MS");
-
-    if (!body.empty()) {
-        check_setopt(curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, body.c_str()), "CURLOPT_POSTFIELDS");
-        check_setopt(curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size())), "CURLOPT_POSTFIELDSIZE");
-    }
-
     StreamData streamData;
     streamData.callback = callback;
 
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, StreamWriteCallback), "CURLOPT_WRITEFUNCTION");
-    check_setopt(curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &streamData), "CURLOPT_WRITEDATA");
+    CURLcode res = PerformCurlRequest(
+        curl.get(), endpoint, socketPath, method, body,
+        StreamWriteCallback, &streamData, 0L
+    );
 
-    CURLcode res = curl_easy_perform(curl.get());
     if (res != CURLE_OK) {
         throw std::runtime_error(std::string("Curl error: ") + curl_easy_strerror(res));
     }
@@ -270,13 +258,30 @@ void DockerManager::BuildProgress(const std::string& line) {
         if (j.contains("error")) {
             currentStat = BuildFailed;
             std::cerr << "Build Error: " << j["error"].get<std::string>() << std::endl;
-        } else if (j.contains("stream")) {
-                ExtractBuildProgress(line);
-        } else if (j.contains("status")) {
+            x = 0.0f;
+            return;
+        }
         
-            std::string status = j["status"].get<std::string>();
-            if (status.find("Successfully") != std::string::npos) {
-                currentStat = BuildSucceeded;
+        std::string stream;
+        if (j.contains("stream")) {
+            stream = j["stream"].get<std::string>();
+        } else if (j.contains("status")) {
+            stream = j["status"].get<std::string>();
+        }
+        
+        if (stream.find("Successfully") != std::string::npos) {
+            currentStat = BuildSucceeded;
+            x = 1.0f;
+            return;
+        }
+        
+        static const std::regex stepRegex("Step (\\d+)/(\\d+)");
+        std::smatch match;
+        if (std::regex_search(stream, match, stepRegex)) {
+            int current = std::stoi(match[1].str());
+            int total = std::stoi(match[2].str());
+            if (total > 0) {
+                x = static_cast<float>(current - 1) / static_cast<float>(total);
             }
         }
     } catch (...) {

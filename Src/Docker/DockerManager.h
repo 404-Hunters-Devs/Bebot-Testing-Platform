@@ -38,6 +38,16 @@ class DockerManager {
     std::chrono::steady_clock::time_point LastStatsUpdate = std::chrono::steady_clock::now();
     const std::chrono::seconds StatsInterval{20};
 
+    CURLcode PerformCurlRequest(
+        CURL* curl,
+        const std::string& endpoint,
+        const std::string& socketPath,
+        const std::string& method,
+        const std::string& body,
+        curl_write_callback writeFunc,
+        void* writeData,
+        long timeoutMs
+    );
     std::string Request(
         const std::string& method,
         const std::string& endpoint,
@@ -50,8 +60,10 @@ class DockerManager {
         void* userData);
 
     std::jthread worker;
+    std::atomic<float> x = 0.0f;
 
 public:
+    bool IsBuilding() const { return currentStat == Building; }
     enum actions
     {
         Build,
