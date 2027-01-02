@@ -150,7 +150,9 @@ void GuiWindow::StatsPanel(EnvSettings&)
     const float limits[] = { 100.0f * Docker.CoreLimit, 100.0f };
 
     for (int i = 0; i < 2; ++i) {
-        usage[i][offset % SAMPLES] = (i == 0) ? Docker.cpuUsage : Docker.ramUsage;
+        float raw = (i == 0) ? Docker.cpuUsage : Docker.ramUsage;
+        smoothed[i] = smoothed[i] * 0.8f + raw * 0.2f;
+        usage[i][offset % SAMPLES] = smoothed[i];
         offset++;
         
         ImGui::TableNextColumn();

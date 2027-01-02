@@ -32,6 +32,7 @@ private:
     std::vector<std::string> log;
     float usage[2][SAMPLES] = {};   
     int   offset = 0;               
+    float smoothed[2] = {0.0f, 0.0f};               
 
     void ApplyStyle();
     void Toolbar(ProgressBar& bar);
