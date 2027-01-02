@@ -48,6 +48,7 @@ add_executable(Bebot_Testing_Platform
         Src/Docker/DockerManager.cpp
         Src/Docker/DockerManager.h
         Src/GUI/EnvSettings.h
+        Src/Communication/Server.h
 )
 
 target_link_libraries(Bebot_Testing_Platform PRIVATE
